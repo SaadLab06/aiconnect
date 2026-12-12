@@ -45,9 +45,11 @@ const Block = memo(function Block({ block, caret }: { block: AnswerBlock; caret:
         <bdi><Runs runs={runs} caret={index === block.items.length - 1 ? caret : null} /></bdi>
       </li>
     ));
+    // A list written under an item is indented as many characters as the model indented it.
+    const style = block.indent ? { paddingInlineStart: `${block.indent}ch` } : undefined;
     return block.ordered
-      ? <ol dir={block.dir} start={block.start}>{items}</ol>
-      : <ul dir={block.dir}>{items}</ul>;
+      ? <ol dir={block.dir} start={block.start} style={style}>{items}</ol>
+      : <ul dir={block.dir} style={style}>{items}</ul>;
   }
   const className = block.kind === 'heading' ? 'aic-answer-heading' : undefined;
   return <p className={className}><Runs runs={block.runs} caret={caret} /></p>;

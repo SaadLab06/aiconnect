@@ -276,3 +276,31 @@ test('a fence under a list item loses its indentation, and the numbered steps af
     },
   ]);
 });
+
+test('the steps written under a numbered step stand apart, and the step after them keeps its number', () => {
+  const text = (words: string) => [{ kind: 'text', text: words }];
+  const blocks = answerBlocks('1. Mix the dough\n   1. Weigh the flour\n   2. Add the water\n2. Bake it');
+  assert.deepEqual(blocks, [
+    { kind: 'list', ordered: true, start: 1, items: [text('Mix the dough')], dir: 'ltr' },
+    {
+      kind: 'list', ordered: true, start: 1, items: [text('Weigh the flour'), text('Add the water')], dir: 'ltr',
+      indent: 3,
+    },
+    { kind: 'list', ordered: true, start: 2, items: [text('Bake it')], dir: 'ltr' },
+  ]);
+});
+
+test('the bullets written under a bullet are not its siblings', () => {
+  const lists = answerBlocks('- Fiction\n  - Piranesi\n  - Dune\n- Poetry\n  - Ariel').map((block) => (
+    block.kind === 'list' ? { indent: block.indent ?? 0, items: block.items.length } : null
+  ));
+  assert.deepEqual(lists, [
+    { indent: 0, items: 1 }, { indent: 2, items: 2 }, { indent: 0, items: 1 }, { indent: 2, items: 1 },
+  ]);
+});
+
+test('a list item one space off the items above it stays in their list', () => {
+  const blocks = answerBlocks('- One\n - Two\n- Three');
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0].kind === 'list' && blocks[0].items.length, 3);
+});

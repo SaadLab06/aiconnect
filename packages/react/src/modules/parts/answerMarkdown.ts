@@ -24,8 +24,9 @@ import { firstStrongDirection, listDirection, runsText, withDirection } from './
 export type AnswerBlock =
   | { kind: 'paragraph'; runs: InlineRun[] }
   | { kind: 'heading'; runs: InlineRun[] }
-  // A list's direction is that of the text above it, or of its own first letter (listDirection).
-  | { kind: 'list'; ordered: boolean; start?: number; items: InlineRun[][]; dir?: 'rtl' | 'ltr' }
+  // A list's direction is that of the text above it, or of its own first letter (listDirection). `indent` is the
+  // columns before its first item's mark, set only for a list written under an item.
+  | { kind: 'list'; ordered: boolean; start?: number; items: InlineRun[][]; dir?: 'rtl' | 'ltr'; indent?: number }
   | { kind: 'code'; language: string; text: string }
   | { kind: 'rule' }
   // The direction is that of the first letter of the table or the quotation, where it has one.
@@ -90,26 +91,30 @@ interface ListItemLine {
   text: string;
   // The column the item's words start at: 2 under `- `, 3 under `1. `, 4 under `10. `.
   column: number;
+  // The columns before the item's mark.
+  indent: number;
 }
 
 function listItem(line: string): ListItemLine | null {
+  const indent = columnsOf(INDENT.exec(line)?.[0] ?? '');
   const bullet = BULLET.exec(line);
   if (bullet) {
-    return { ordered: false, number: 1, text: bullet[2], column: columnsOf(bullet[1]) };
+    return { ordered: false, number: 1, text: bullet[2], column: columnsOf(bullet[1]), indent };
   }
   const numbered = NUMBERED.exec(line);
   return numbered
-    ? { ordered: true, number: Number(numbered[2]), text: numbered[3], column: columnsOf(numbered[1]) }
+    ? { ordered: true, number: Number(numbered[2]), text: numbered[3], column: columnsOf(numbered[1]), indent }
     : null;
 }
 
-// Adds a list item to the list above it when that list has the same kind, else starts a list. A numbered
-// list keeps the number of its first item, so the steps a code block splits go on counting. A list that has no
-// direction yet takes that of the first item with a letter.
+// Adds a list item to the list above it when that list has the same kind and indentation, else starts a list.
+// An item two columns or more off the list above sits under its last item or back out of it, so it starts a
+// list of its own. A numbered list keeps the number of its first item, so the steps a code block or a sub-list
+// splits go on counting. A list that has no direction yet takes that of the first item with a letter.
 function addListItem(blocks: AnswerBlock[], item: ListItemLine): void {
   const runs = inlineRuns(item.text);
   const last = blocks.at(-1);
-  if (last?.kind === 'list' && last.ordered === item.ordered) {
+  if (last?.kind === 'list' && last.ordered === item.ordered && Math.abs(item.indent - (last.indent ?? 0)) < 2) {
     last.items.push(runs);
     const dir = last.dir ?? firstStrongDirection(runsText(runs));
     if (dir) {
@@ -119,7 +124,10 @@ function addListItem(blocks: AnswerBlock[], item: ListItemLine): void {
   }
   const start = item.ordered ? { start: item.number } : {};
   const dir = listDirection(blocks, runs);
-  blocks.push({ kind: 'list', ordered: item.ordered, ...start, items: [runs], ...(dir ? { dir } : {}) });
+  blocks.push({
+    kind: 'list', ordered: item.ordered, ...start, items: [runs], ...(dir ? { dir } : {}),
+    ...(item.indent > 0 ? { indent: item.indent } : {}),
+  });
 }
 
 // Whether `line` belongs to the last item of the list above it, as CommonMark reads it: a line right under the
