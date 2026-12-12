@@ -12,9 +12,12 @@ import {
 import type { SavedConversation } from './savedConversation.ts';
 import type { ChatTurn } from './useAiChat.ts';
 
-// The states in which no AI answers the page: the visitor disconnected the site in the wallet, signed out of the
-// web account, or has neither. A conversation an earlier page kept is forgotten there.
-const UNCONNECTED = new Set<ConnectionState['status']>(['disconnected', 'noWallet']);
+// Whether no AI answers the page, so a conversation an earlier page kept is forgotten: the visitor has no wallet and
+// no web account, or disconnected the site in the wallet or signed out during this visit. A page that loads
+// `disconnected` keeps it, since a locked wallet answers the same way and links the page once the visitor unlocks it.
+function unconnected(status: ConnectionState['status'], settled: boolean): boolean {
+  return status === 'noWallet' || (status === 'disconnected' && settled);
+}
 
 // What keeping a conversation reads from the hook and writes back into it.
 export interface KeptChat {
@@ -85,8 +88,8 @@ function takeBack(name: string, state: Extract<ConnectionState, { status: 'conne
   return true;
 }
 
-// Once the page knows an AI answers it, takes back what an earlier page kept, and forgets it whenever no AI answers.
-// A wallet that is locked or failed waits for the visitor. `settled` turns true from then on.
+// Once the page knows an AI answers it, takes back what an earlier page kept, and forgets it when no AI answers
+// (`unconnected`). A wallet that is locked or failed waits for the visitor. `settled` turns true from then on.
 function useTakeBack(
   name: string | undefined, client: AiConnect, latest: RefObject<KeptChat>, settled: RefObject<boolean>,
 ) {
@@ -97,7 +100,7 @@ function useTakeBack(
     }
     let live = true;
     const follow = (state: ConnectionState) => {
-      if (UNCONNECTED.has(state.status)) {
+      if (unconnected(state.status, settled.current)) {
         forgetSaved(name);
         settled.current = true;
       } else if (state.status === 'connected' && !settled.current) {
