@@ -484,6 +484,35 @@ test('a page whose AI is not connected forgets the conversation an earlier page 
   assert.equal(cells.values[restoredCell], false);
 });
 
+test('a page that loads while the wallet is locked keeps the conversation, takes it back at the unlock, and forgets '
+  + 'it at a later disconnect', async (t) => {
+  const tab = openTab(t);
+  tab.set('aiconnect:chat:shop', keptShop);
+  const { session } = bookSession();
+  connect(session);
+  const { client } = cells.context as { client: AiConnect & { state: ConnectionState } };
+  const connected = client.state;
+  let follow: (state: ConnectionState) => void = () => undefined;
+  const tell = (state: ConnectionState) => follow(client.state = state);
+  // A locked wallet answers `status` as a site the visitor never approved does: disconnected.
+  client.state = { status: 'disconnected' };
+  Object.assign(client, { settledState: async () => client.state, subscribe: (listener: typeof follow) => {
+    follow = listener;
+    return () => undefined;
+  } });
+  const options = { system: 'You answer about books.', persist: 'shop' };
+  useRenderedChat(options);
+  await settle();
+  assert.equal(tab.size, 1, 'the locked page keeps the conversation');
+  tell(connected);
+  useRenderedChat(options);
+  await settle();
+  assert.equal(cells.values[restoredCell], true);
+  assert.deepEqual((cells.values[turnsCell] as ChatTurn[]).map(({ question }) => question), ['Which book?']);
+  tell({ status: 'disconnected' });
+  assert.equal(tab.size, 0, 'a disconnect during the visit forgets it');
+});
+
 test('a chat without a name keeps nothing in the tab', async (t) => {
   const tab = openTab(t);
   const { session } = bookSession('Try Piranesi.');
