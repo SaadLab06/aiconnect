@@ -88,8 +88,8 @@ function takeBack(name: string, state: Extract<ConnectionState, { status: 'conne
   return true;
 }
 
-// Once the page knows an AI answers it, takes back what an earlier page kept, and forgets it whenever no AI answers.
-// A wallet that is locked or failed waits for the visitor. `settled` turns true from then on.
+// Once the page knows an AI answers it, takes back what an earlier page kept, and forgets it when no AI answers
+// (`unconnected`). A wallet that is locked or failed waits for the visitor. `settled` turns true from then on.
 function useTakeBack(
   name: string | undefined, client: AiConnect, latest: RefObject<KeptChat>, settled: RefObject<boolean>,
 ) {
