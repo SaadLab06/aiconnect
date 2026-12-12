@@ -91,9 +91,9 @@ function depthAt(open: OpenItem[], column: number): number {
 
 // Adds an item to the list that ends `blocks` when that list has the same kind, else starts a list there, and
 // returns the list. A numbered list keeps the number of its first item, so the steps a code block splits go on
-// counting. A list that has no direction yet takes that of the first item with a letter. `above` gives the
-// direction of a new list: the blocks before it, ending with the list it is written under, if any.
-function addToList(blocks: AnswerBlock[], line: ListItemLine, item: ListItem, above: AnswerBlock[]): ListBlock {
+// counting. A list that has no direction yet takes that of the first item with a letter. A new list written under
+// an item reads the direction of the list around it (`around`) when no block above it in that item has one.
+function addToList(blocks: AnswerBlock[], line: ListItemLine, item: ListItem, around?: ListBlock['dir']): ListBlock {
   const last = blocks.at(-1);
   if (last?.kind === 'list' && last.ordered === line.ordered) {
     last.items.push(item);
@@ -103,7 +103,7 @@ function addToList(blocks: AnswerBlock[], line: ListItemLine, item: ListItem, ab
     }
     return last;
   }
-  const dir = listDirection(above, item.runs);
+  const dir = listDirection(blocks, item.runs, around);
   const list: ListBlock = {
     kind: 'list', ordered: line.ordered, ...(line.ordered ? { start: line.number } : {}), items: [item],
     ...(dir ? { dir } : {}),
@@ -122,12 +122,12 @@ export function addListItem(blocks: AnswerBlock[], open: OpenItem[], line: ListI
   const depth = depthAt(path, line.indent);
   const item: ListItem = { runs: inlineRuns(line.text) };
   if (depth === 0) {
-    return [{ list: addToList(blocks, line, item, blocks), item, column: line.column }];
+    return [{ list: addToList(blocks, line, item), item, column: line.column }];
   }
   const parent = path[depth - 1];
   const inner = parent.item.blocks ?? [];
   parent.item.blocks = inner;
-  const list = addToList(inner, line, item, [parent.list, ...inner]);
+  const list = addToList(inner, line, item, parent.list.dir);
   return [...path.slice(0, depth), { list, item, column: line.column }];
 }
 
