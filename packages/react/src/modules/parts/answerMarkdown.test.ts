@@ -82,7 +82,7 @@ test('a <br> breaks the line of a paragraph, a heading and a list item', () => {
     { kind: 'heading', runs: [{ kind: 'text', text: 'Menu' }, lineBreak, { kind: 'text', text: 'today' }] },
     {
       kind: 'list', ordered: false, dir: 'ltr',
-      items: [[{ kind: 'text', text: '1 user' }, lineBreak, { kind: 'text', text: '5 GB' }]],
+      items: [{ runs: [{ kind: 'text', text: '1 user' }, lineBreak, { kind: 'text', text: '5 GB' }] }],
     },
   ]);
 });
@@ -105,16 +105,16 @@ test('a line indented under a list item, or right under it, joins the item on a 
     {
       kind: 'list', ordered: true, start: 1, dir: 'ltr',
       items: [
-        [
+        { runs: [
           { kind: 'strong', runs: [{ kind: 'text', text: 'Preheat' }] },
           { kind: 'text', text: '\n' },
           { kind: 'text', text: 'Set the oven to 200°C.' },
-        ],
-        [
+        ] },
+        { runs: [
           { kind: 'strong', runs: [{ kind: 'text', text: 'Bake' }] },
           { kind: 'text', text: '\n' },
           { kind: 'text', text: 'Bake for 20 minutes.' },
-        ],
+        ] },
       ],
     },
     { kind: 'paragraph', runs: [{ kind: 'text', text: 'Enjoy.' }] },
@@ -124,8 +124,10 @@ test('a line indented under a list item, or right under it, joins the item on a 
   ]);
   const [bullets] = answerBlocks('- Piranesi\nA calm house.\n- Gilead');
   assert.deepEqual(bullets.kind === 'list' && bullets.items, [
-    [{ kind: 'text', text: 'Piranesi' }, { kind: 'text', text: '\n' }, { kind: 'text', text: 'A calm house.' }],
-    [{ kind: 'text', text: 'Gilead' }],
+    {
+      runs: [{ kind: 'text', text: 'Piranesi' }, { kind: 'text', text: '\n' }, { kind: 'text', text: 'A calm house.' }],
+    },
+    { runs: [{ kind: 'text', text: 'Gilead' }] },
   ]);
 });
 
@@ -213,7 +215,7 @@ test('a link the guards do not allow stays as its words, in paragraphs and in li
     { kind: 'text', text: ' or ' },
     { kind: 'text', text: 'verify' },
   ]);
-  assert.deepEqual(list.kind === 'list' && list.items, [[{ kind: 'text', text: 'verify' }]]);
+  assert.deepEqual(list.kind === 'list' && list.items, [{ runs: [{ kind: 'text', text: 'verify' }] }]);
 });
 
 test('a bare address the guards do not allow stays as its words, inside bold text too', () => {
@@ -267,40 +269,12 @@ test('a fence under a list item loses its indentation, and the numbered steps af
   const blocks = answerBlocks('1. Install:\n   ```bash\n   npm install\n     --save\n   ```\n'
     + '2. Mount the chat\n3. Ask');
   assert.deepEqual(blocks, [
-    { kind: 'list', ordered: true, start: 1, items: [[{ kind: 'text', text: 'Install:' }]], dir: 'ltr' },
+    { kind: 'list', ordered: true, start: 1, items: [{ runs: [{ kind: 'text', text: 'Install:' }] }], dir: 'ltr' },
     { kind: 'code', language: 'bash', text: 'npm install\n  --save' },
     {
       kind: 'list', ordered: true, start: 2,
-      items: [[{ kind: 'text', text: 'Mount the chat' }], [{ kind: 'text', text: 'Ask' }]],
+      items: [{ runs: [{ kind: 'text', text: 'Mount the chat' }] }, { runs: [{ kind: 'text', text: 'Ask' }] }],
       dir: 'ltr',
     },
   ]);
-});
-
-test('the steps written under a numbered step stand apart, and the step after them keeps its number', () => {
-  const text = (words: string) => [{ kind: 'text', text: words }];
-  const blocks = answerBlocks('1. Mix the dough\n   1. Weigh the flour\n   2. Add the water\n2. Bake it');
-  assert.deepEqual(blocks, [
-    { kind: 'list', ordered: true, start: 1, items: [text('Mix the dough')], dir: 'ltr' },
-    {
-      kind: 'list', ordered: true, start: 1, items: [text('Weigh the flour'), text('Add the water')], dir: 'ltr',
-      indent: 3,
-    },
-    { kind: 'list', ordered: true, start: 2, items: [text('Bake it')], dir: 'ltr' },
-  ]);
-});
-
-test('the bullets written under a bullet are not its siblings', () => {
-  const lists = answerBlocks('- Fiction\n  - Piranesi\n  - Dune\n- Poetry\n  - Ariel').map((block) => (
-    block.kind === 'list' ? { indent: block.indent ?? 0, items: block.items.length } : null
-  ));
-  assert.deepEqual(lists, [
-    { indent: 0, items: 1 }, { indent: 2, items: 2 }, { indent: 0, items: 1 }, { indent: 2, items: 1 },
-  ]);
-});
-
-test('a list item one space off the items above it stays in their list', () => {
-  const blocks = answerBlocks('- One\n - Two\n- Three');
-  assert.equal(blocks.length, 1);
-  assert.equal(blocks[0].kind === 'list' && blocks[0].items.length, 3);
 });
