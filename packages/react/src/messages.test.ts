@@ -67,3 +67,11 @@ test('the refusal of a file over the count reads right for any count, one includ
     assert.match(messages.attachRefusedCount.replace('\u00a0', ' '), pattern, locale);
   }
 });
+
+// "Copying" shares its Arabic word with the button that copies a code block, so the line said the wrong thing.
+test('the Arabic line after a dictation says the words are being written, not copied', () => {
+  const { transcribing, copyCode, codeCopied } = builtInModuleMessages.ar;
+  assert.ok(copyCode.includes('نسخ') && codeCopied.includes('نسخ'));
+  assert.equal(transcribing, 'جارٍ كتابة كلامك');
+  assert.ok(!transcribing.includes('نسخ'), transcribing);
+});
