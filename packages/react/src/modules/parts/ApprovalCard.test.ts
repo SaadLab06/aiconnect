@@ -53,9 +53,19 @@ const buttons = (html: string) => [...html.matchAll(/<button[^>]*>([^<]*)<\/butt
 test('a card that waits names the action, shows the arguments as fields and offers three answers', () => {
   const html = drawn({ approval: { status: 'pending', offersKind: true }, decide });
   assert.match(html, /Approve this action\? <span class="aic-approval-action">Order a book<\/span>/);
-  assert.match(html, /<dt>title<\/dt><dd>Piranesi<\/dd><\/div><div><dt>copies<\/dt><dd>2<\/dd>/);
+  assert.match(html,
+    /<dt>title<\/dt><dd><bdi>Piranesi<\/bdi><\/dd><\/div><div><dt>copies<\/dt><dd><bdi>2<\/bdi><\/dd>/);
   assert.deepEqual(buttons(html), ['Approve', 'Decline', 'Always approve in this chat']);
   assert.ok(!html.includes('aic-thinking'), 'a card that waits holds no thinking line');
+});
+
+test('in an Arabic page each value of a waiting call is set apart from the direction of the page', () => {
+  const args = { phone: '+213 555 12 34 56', address: '12 Rue Didouche Mourad', change: -5 };
+  const html = drawn({ call: { ...CALL, arguments: args }, approval: { status: 'pending' }, decide },
+    { locale: 'ar' });
+  assert.match(html, /^<div class="aic-module aic-parts" dir="rtl">/);
+  const values = [...html.matchAll(/<dd>(.*?)<\/dd>/g)].map((match) => match[1]);
+  assert.deepEqual(values, Object.values(args).map((value) => `<bdi>${value}</bdi>`));
 });
 
 test('a card a site\'s rule asks for offers no "always approve", and a site draws its own details', () => {

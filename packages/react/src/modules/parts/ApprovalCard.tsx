@@ -19,6 +19,8 @@ export type ApprovalDetails = (call: ToolCall) => ReactNode;
 
 const fieldText = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value));
 
+// Each value sits in a <bdi>, which reads its own direction, so a phone number or an address keeps its order in an
+// Arabic or Hebrew page. `dir="auto"` on the <dd> would also move the value to the far side of its column.
 function ArgumentFields({ args }: { args: Record<string, unknown> }) {
   const fields = Object.entries(args).filter(([, value]) => value !== undefined && value !== null && value !== '');
   if (fields.length === 0) {
@@ -29,7 +31,7 @@ function ArgumentFields({ args }: { args: Record<string, unknown> }) {
       {fields.map(([name, value]) => (
         <div key={name}>
           <dt>{name}</dt>
-          <dd>{fieldText(value)}</dd>
+          <dd><bdi>{fieldText(value)}</bdi></dd>
         </div>
       ))}
     </dl>
