@@ -68,6 +68,7 @@ function drawnValues(values: unknown[], locale: Locale) {
 test('on an Arabic or Hebrew page Latin words, signed numbers and numbers in groups read from left to right', () => {
   const texts = [
     '12 Rue Didouche Mourad', '12 900 DA', '+213 555 12 34 56', '0555 - 12 34 56', '(555) 123-4567', '**** 4242',
+    '+213555123456', '•••• 4242',
   ];
   const values = [...texts, -5, { city: 'Oran', zip: 31000 }];
   const expected = [...texts, '-5', '{"city":"Oran","zip":31000}'].map((text) => `<bdi dir="ltr">${text}</bdi>`);
@@ -78,7 +79,7 @@ test('on an Arabic or Hebrew page Latin words, signed numbers and numbers in gro
 test('on an Arabic or Hebrew page every other value reads as the page does', () => {
   const values = [
     'Samsung هاتف 128GB أسود', 'WhatsApp: اتصل بي بعد 18:00 من فضلك.', 'iPhone 15 שחור עם מטען 20W.', '+٢١٣ ٥٥٥ ١٢ ٣٤',
-    '249 ₪', '1,250.00 ₪', '38, 40, 42', '10:00 - 12:00', '2026-12-22 14:30',
+    '249 ₪', '1,250.00 ₪', '38, 40, 42', '10:00 - 12:00', '2026-12-22 14:30', '2026-12-22 9:30',
     // A date as the browser writes it in Arabic, with a right to left mark before each slash.
     '22\u200f/12\u200f/2026',
   ];
