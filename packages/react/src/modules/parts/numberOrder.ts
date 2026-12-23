@@ -11,8 +11,9 @@ import { firstStrongDirection } from './textDirection.ts';
 
 // What is read of a line: a letter, a line break, or a number with every number that one space, one hyphen or a sign
 // joins to it, so none is judged or cut halfway: the whole of `01-12-2026 10` or of `14:30 100` is neither a phone
-// number nor an amount. Each character can be read in one way only, so a long line is read once.
-const LETTER_OR_NUMBER = /[\p{L}\n]|(\+?\d+(?:[.,:/]\d+)*(?:[ \u2010\u2011-]\d+(?:[.,:/]\d+)*)*)/gu;
+// number nor an amount. A flag and signs such as U+1F195 count as letters: the browser reads them as Latin ones. Each
+// character can be read in one way only, so a long line is read once.
+const LETTER_OR_NUMBER = /[\p{L}\u{1F110}-\u{1F1FF}\n]|(\+?\d+(?:[.,:/]\d+)*(?:[ \u2010\u2011-]\d+(?:[.,:/]\d+)*)*)/gu;
 // What makes a number part of a code, a size or a percentage: `AB12 900`, `15 128GB`, `10 100%`.
 const JOINED_BEFORE = /[\w.,/%\u066a×#\u2010\u2011-]/;
 const JOINED_AFTER = /[\w%\u066a×]/;
@@ -20,8 +21,10 @@ const JOINED_AFTER = /[\w%\u066a×]/;
 // `100 200 300`: nothing in the text tells them apart, so they are read as an amount, what the form usually is. Only
 // a number and the storage of a phone or a computer, as in `15 128`, are read as two.
 const GROUPED_AMOUNT = /^(?!\d\d? (?:128|256|512)$)[1-9]\d{0,2}(?: \d{3}){1,2}(?:[.,]\d+)?$/;
-// Hebrew writes 12,900, so after a Hebrew word `12 900` is more often two numbers than an amount.
+// Hebrew writes 12,900, so after a Hebrew word `12 900` is more often two numbers than an amount. The browser draws
+// `054-123-4567` in order there, as it does after a Latin word.
 const HEBREW = /\p{Script=Hebrew}/u;
+const HYPHENS_ALONE = /^0[\d-]+$/;
 // A phone number starts with a 0 or a country code, and the groups after it have the same sign between them, a space
 // or a hyphen. A date or hours with a number beside them have both, as in `01-12-2026 10` and `08-12 14-18`.
 const HOME_PHONE = /^0[1-9]\d*([ -])\d{2,}(?:\1\d{2,})*$/;
@@ -47,7 +50,7 @@ function isPhone(number: string): boolean {
  * `Tel: 021 63 12 45 | Fax: 021 63 12 46` a <bdi> would move the last number away from its word.
  */
 export function numbersApart(runs: InlineRun[]): InlineRun[] {
-  // The last letter before a number in any run of its line, or the line break, where the browser stops looking for one.
+  // The last letter before a number in any run of its line. A line break empties it: the browser looks no further back.
   let letter = '';
   const cut = (run: InlineRun): InlineRun[] => {
     // A link labelled with its address is isolated, so the browser does not count its letters outside it.
@@ -63,11 +66,13 @@ export function numbersApart(runs: InlineRun[]): InlineRun[] {
     for (const { 0: read, 1: number, index } of text.matchAll(LETTER_OR_NUMBER)) {
       const after = index + read.length;
       if (!number) {
-        letter = read;
+        letter = read === '\n' ? '' : read;
       } else if (
-        run.kind === 'text' && firstStrongDirection(letter) !== 'ltr'
+        run.kind === 'text' && (!letter || firstStrongDirection(letter) === 'rtl')
         && !JOINED_BEFORE.test(text.charAt(index - 1)) && !JOINED_AFTER.test(text.charAt(after))
-        && (isPhone(number) || (GROUPED_AMOUNT.test(number) && !HEBREW.test(letter)))
+        && (HEBREW.test(letter)
+          ? isPhone(number) && !HYPHENS_ALONE.test(number)
+          : isPhone(number) || GROUPED_AMOUNT.test(number))
       ) {
         pieces.push({ kind: 'text', text: text.slice(end, index) }, { kind: 'text', text: number, isolated: true });
         end = after;

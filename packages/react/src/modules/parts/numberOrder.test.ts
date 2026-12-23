@@ -42,7 +42,7 @@ test('a phone number is cut out of the text whole, with its plus', () => {
   for (const phone of phones) {
     assert.deepEqual(isolated(phone), [phone]);
     assert.deepEqual(isolated(`الهاتف: ${phone}.`), [phone]);
-    assert.deepEqual(isolated(`טלפון: ${phone}.`), [phone]);
+    assert.deepEqual(isolated(`טלפון: ${phone}.`), /^0[\d-]+$/.test(phone) ? [] : [phone]);
   }
 });
 
@@ -80,6 +80,17 @@ test('an amount grouped by spaces is cut out whole, with its decimals', () => {
 test('an amount after a Hebrew word stays in the text, since Hebrew writes 12,900', () => {
   assert.deepEqual(isolated('המחיר 12 900 ₪, טלפון 054 123 4567'), ['054 123 4567']);
   assert.deepEqual(isolated('פלייסטיישן 5 825 ג׳יגה, זמין בגדלים 100 200 300'), []);
+});
+
+test('a phone number with hyphens alone stays in the text after a Hebrew word, where it is drawn in order', () => {
+  assert.deepEqual(isolated('Sofitel: טלפון 03-123-4567, פקס 03-1234568'), []);
+  assert.deepEqual(isolated('טלפון 03-123-4567 או +972-54-123-4567'), ['+972-54-123-4567']);
+  assert.deepEqual(isolated('الهاتف 03-123-4567'), ['03-123-4567']);
+});
+
+test('a number after a flag stays in the text, where it is drawn in order with the flag', () => {
+  assertStays(['🇩🇿 021 63 12 45 | 🇫🇷 +33 1 23 45 67 89', '🆕 12 900 | 🆗 15 500', '`0555 12 34 56`']);
+  assert.deepEqual(isolated('🇩🇿 الجزائر: 021 63 12 45 | 📞 0555 12 34 56'), ['021 63 12 45', '0555 12 34 56']);
 });
 
 test('a text with no such number stays as it is', () => {
