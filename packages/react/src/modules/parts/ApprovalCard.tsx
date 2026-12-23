@@ -20,15 +20,16 @@ export type ApprovalDetails = (call: ToolCall) => ReactNode;
 
 const fieldText = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value));
 
-// A range with no letter, such as 10:00 - 12:00, which Arabic reads from the right.
-const isRange = (text: string): boolean => !/\p{L}/u.test(text) && /\s-\s|[–—]/.test(text);
+// What a page read from the right puts out of order: Latin words, a signed or masked number such as -5 or **** 4242,
+// and a number in groups such as 0555 12 34 56 or 12 900. A time after its date is not a group.
+const OUT_OF_ORDER = /\p{L}|^[-+*•]|[\d)]\s(?!\d+:)\d/u;
 
-// On an Arabic or Hebrew page, a value with no Arabic or Hebrew in it, such as a phone number or a Latin address,
-// reads from left to right, unless it is a range. Every other value reads as its page does. The direction is on a
-// <bdi>, since on the <dd> it would also move the value to the far side of its column.
+// On an Arabic or Hebrew page, such a value with no Arabic or Hebrew in it reads from left to right. Every other value
+// reads as its page does. The direction is on a <bdi>, since on the <dd> it would also move the value to the far side
+// of its column.
 function FieldValue({ text }: { text: string }) {
   const { moduleMessages: { dir } } = useModuleCopy();
-  const leftToRight = dir === 'rtl' && !RIGHT_TO_LEFT.test(text) && !isRange(text);
+  const leftToRight = dir === 'rtl' && OUT_OF_ORDER.test(text) && !RIGHT_TO_LEFT.test(text);
   return leftToRight ? <bdi dir="ltr">{text}</bdi> : text;
 }
 
