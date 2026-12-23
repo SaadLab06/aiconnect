@@ -53,19 +53,38 @@ const buttons = (html: string) => [...html.matchAll(/<button[^>]*>([^<]*)<\/butt
 test('a card that waits names the action, shows the arguments as fields and offers three answers', () => {
   const html = drawn({ approval: { status: 'pending', offersKind: true }, decide });
   assert.match(html, /Approve this action\? <span class="aic-approval-action">Order a book<\/span>/);
-  assert.match(html,
-    /<dt>title<\/dt><dd><bdi>Piranesi<\/bdi><\/dd><\/div><div><dt>copies<\/dt><dd><bdi>2<\/bdi><\/dd>/);
+  assert.match(html, /<dt>title<\/dt><dd>Piranesi<\/dd><\/div><div><dt>copies<\/dt><dd>2<\/dd>/);
   assert.deepEqual(buttons(html), ['Approve', 'Decline', 'Always approve in this chat']);
   assert.ok(!html.includes('aic-thinking'), 'a card that waits holds no thinking line');
 });
 
-test('in an Arabic page each value of a waiting call is set apart from the direction of the page', () => {
-  const args = { phone: '+213 555 12 34 56', address: '12 Rue Didouche Mourad', change: -5 };
-  const html = drawn({ call: { ...CALL, arguments: args }, approval: { status: 'pending' }, decide },
-    { locale: 'ar' });
-  assert.match(html, /^<div class="aic-module aic-parts" dir="rtl">/);
-  const values = [...html.matchAll(/<dd>(.*?)<\/dd>/g)].map((match) => match[1]);
-  assert.deepEqual(values, Object.values(args).map((value) => `<bdi>${value}</bdi>`));
+// The values of a waiting call as the card draws them.
+function drawnValues(values: unknown[], locale: Locale) {
+  const call = { ...CALL, arguments: { ...values } };
+  const html = drawn({ call, approval: { status: 'pending' }, decide }, { locale });
+  return [...html.matchAll(/<dd>(.*?)<\/dd>/g)].map((match) => match[1].replaceAll('&quot;', '"'));
+}
+
+test('on an Arabic or Hebrew page a value with no Arabic or Hebrew in it reads from left to right', () => {
+  const texts = ['+213 555 12 34 56', '12 900 DA', '12,50 €', '12 Rue Didouche Mourad'];
+  const values = [...texts, -5, { city: 'Oran', zip: 31000 }];
+  const expected = [...texts, '-5', '{"city":"Oran","zip":31000}'].map((text) => `<bdi dir="ltr">${text}</bdi>`);
+  assert.deepEqual(drawnValues(values, 'ar'), expected);
+  assert.deepEqual(drawnValues(values, 'he'), expected);
+});
+
+test('on an Arabic or Hebrew page a value that holds Arabic or Hebrew, and a range, read as the page does', () => {
+  const values = [
+    'Samsung هاتف 128GB أسود', 'WhatsApp: اتصل بي بعد 18:00 من فضلك.', 'iPhone 15 שחור עם מטען 20W.', '+٢١٣ ٥٥٥ ١٢ ٣٤',
+    '10:00 - 12:00', '10:00–12:00', '2026-01-12 - 2026-01-15',
+  ];
+  assert.deepEqual(drawnValues(values, 'ar'), values);
+  assert.deepEqual(drawnValues(values, 'he'), values);
+});
+
+test('on an English page every value reads as the page does, a phone number or a price before Arabic included', () => {
+  const values = ['+213 555 12 34 56 (واتساب)', '12 900 دج', 'شارع ديدوش مراد، 12', '+213 555 12 34 56'];
+  assert.deepEqual(drawnValues(values, 'en'), values);
 });
 
 test('a card a site\'s rule asks for offers no "always approve", and a site draws its own details', () => {

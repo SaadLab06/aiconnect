@@ -13,14 +13,25 @@ import type { FormEvent, MouseEvent, ReactNode } from 'react';
 import type { ApprovalAnswer, ToolCall } from '@tensorpass/aiconnect';
 import type { ToolActivity } from '../../useAiChat.ts';
 import { useModuleCopy } from '../../ModuleCopyContext.ts';
+import { RIGHT_TO_LEFT } from './textDirection.ts';
 
 // What a call will do, drawn by the site from its own data, such as the book and the price of an order.
 export type ApprovalDetails = (call: ToolCall) => ReactNode;
 
 const fieldText = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value));
 
-// Each value sits in a <bdi>, which reads its own direction, so a phone number or an address keeps its order in an
-// Arabic or Hebrew page. `dir="auto"` on the <dd> would also move the value to the far side of its column.
+// A range with no letter, such as 10:00 - 12:00, which Arabic reads from the right.
+const isRange = (text: string): boolean => !/\p{L}/u.test(text) && /\s-\s|[–—]/.test(text);
+
+// On an Arabic or Hebrew page, a value with no Arabic or Hebrew in it, such as a phone number or a Latin address,
+// reads from left to right, unless it is a range. Every other value reads as its page does. The direction is on a
+// <bdi>, since on the <dd> it would also move the value to the far side of its column.
+function FieldValue({ text }: { text: string }) {
+  const { moduleMessages: { dir } } = useModuleCopy();
+  const leftToRight = dir === 'rtl' && !RIGHT_TO_LEFT.test(text) && !isRange(text);
+  return leftToRight ? <bdi dir="ltr">{text}</bdi> : text;
+}
+
 function ArgumentFields({ args }: { args: Record<string, unknown> }) {
   const fields = Object.entries(args).filter(([, value]) => value !== undefined && value !== null && value !== '');
   if (fields.length === 0) {
@@ -31,7 +42,7 @@ function ArgumentFields({ args }: { args: Record<string, unknown> }) {
       {fields.map(([name, value]) => (
         <div key={name}>
           <dt>{name}</dt>
-          <dd><bdi>{fieldText(value)}</bdi></dd>
+          <dd><FieldValue text={fieldText(value)} /></dd>
         </div>
       ))}
     </dl>
