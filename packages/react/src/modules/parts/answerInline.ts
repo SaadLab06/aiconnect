@@ -11,8 +11,9 @@
 import { leadsToSitePage } from '@tensorpass/aiconnect';
 
 // A text run marked `isolated` is drawn apart from the text around it, in the direction of its first letter: a path
-// segment of an address in another script. A link marked `address` is labelled with its own address and is drawn
-// left to right whatever the direction of the answer around it.
+// segment of an address in another script, or a number that numberOrder.ts marks, which has no letter and reads left
+// to right. A link marked `address` is labelled with its own address and is drawn left to right whatever the
+// direction of the answer around it.
 export type InlineRun =
   | { kind: 'text'; text: string; isolated?: true }
   | { kind: 'strong'; runs: InlineRun[] }

@@ -126,6 +126,7 @@ test('a phone number and a price written with spaces keep their order in an Arab
   assert.match(draw('السعر 12 900 دج.'), /<p>السعر <bdi>12 900<\/bdi> دج\.<\/p>/);
   assert.match(draw('الهاتف: **اتصل على +213555123456**'), /<strong>اتصل على <bdi>\+213555123456<\/bdi><\/strong>/);
   assert.deepEqual(isolated('| الاسم | الهاتف |\n|---|---|\n| سعاد | 0555 12 34 56 |'), ['0555 12 34 56']);
+  assert.deepEqual(isolated('**WhatsApp** : *0555 12 34 56*، **الهاتف** : *0666 12 34 56*'), ['0666 12 34 56']);
   assert.match(draw('يصل الطلب خلال 5 أيام.'), /<p>يصل الطلب خلال 5 أيام\.<\/p>/);
 });
 

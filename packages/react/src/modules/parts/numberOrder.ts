@@ -1,74 +1,79 @@
 // The numbers of an answer that a right to left text would draw out of order. Between Arabic or Hebrew words the
 // browser lays out the groups of `0555 12 34 56` from right to left and moves the plus of `+213555123456` to its
-// other end. A phone number and an amount whose thousands are set apart by spaces are cut out of the text here, for
-// AnswerRuns.tsx to draw each in a <bdi>: it holds no letter, so the browser draws it left to right. A number missed
-// here looks as it would without this file, but two numbers cut out as one change places, such as a date and the
-// count after it. So a number is cut out only when the whole of it is written as a phone number or an amount is.
+// other end. A phone number and an amount whose thousands are set apart by spaces become runs of their own here,
+// marked `isolated`, for AnswerRuns.tsx to draw each in a <bdi>: it holds no letter, so the browser draws it left to
+// right. A number missed here looks as it would without this file, but two numbers cut out as one change places, such
+// as a date and the count after it. So a number is cut out only when the whole of it is written as a phone number or
+// an amount is.
 
-export interface NumberPiece {
-  text: string;
-  // Whether the piece is a number to draw apart from the text around it.
-  isolated?: true;
-}
+import type { InlineRun } from './answerInline.ts';
+import { firstStrongDirection } from './textDirection.ts';
 
-// A number with every number that one space, one hyphen or a sign joins to it, so none is judged or cut halfway: the
-// whole of `01-12-2026 10` or of `14:30 100` is neither a phone number nor an amount. Each character can be read in
-// one way only, so a long line is read once.
-const NUMBER = /\+?\d+(?:[.,:/]\d+)*(?:[ \u00a0\u202f\u2010\u2011-]\d+(?:[.,:/]\d+)*)*/g;
+// What is read of a line: a letter, a line break, or a number with every number that one space, one hyphen or a sign
+// joins to it, so none is judged or cut halfway: the whole of `01-12-2026 10` or of `14:30 100` is neither a phone
+// number nor an amount. Each character can be read in one way only, so a long line is read once.
+const LETTER_OR_NUMBER = /[\p{L}\n]|(\+?\d+(?:[.,:/]\d+)*(?:[ \u2010\u2011-]\d+(?:[.,:/]\d+)*)*)/gu;
 // What makes a number part of a code, a size or a percentage: `AB12 900`, `15 128GB`, `10 100%`.
 const JOINED_BEFORE = /[\w.,/%\u066a×#\u2010\u2011-]/;
 const JOINED_AFTER = /[\w%\u066a×]/;
-// An amount under a billion, with the same space between its groups. Two or three numbers side by side may have this
-// form too, such as the sizes `100 200 300`: nothing in the text tells them apart, so they are read as an amount, what
-// the form usually is. A longer row stays in the text.
-const GROUPED_AMOUNT = /^[1-9]\d{0,2}([ \u00a0\u202f])\d{3}(?:\1\d{3})?(?:[.,]\d+)?$/;
-// What a phone number starts with: the 0 of its own country, or a country code. A code of two or three digits never
-// starts with 1 or 7, so neither the age +18 nor the order 00123 is one.
-const PHONE_START = /^(?:0|(?:\+|00)(?:[17]|[2-689]\d{1,2})[ -])(?=[1-9])/;
-// The digits in each group after that start, in the forms Google's libphonenumber lists from the numbering plans:
-// `0555 12 34 56` and `+213 555 12 34 56` are both 3 2 2 2. The sizes `02 04 06 08 10` have the form of the phone
-// number `05 55 12 34 56`, so they are read as one, what the form usually is.
-const PHONE_GROUPS = /^(?:1 2 2 2 2|[23] 2 2 2|[123] 3 2 2|[13] 3 3|[123] 3 4|[12] 4 4|[23] 6|4 [56]|[123] [78])$/;
-// The forms read only after a country code, the last two with no space in the number: after a 0 they may be a list of
-// codes, such as `010 020 030`.
-const PHONE_GROUPS_ABROAD = /^(?:2 3 3|3 4 4|4 4|5 5|[89]|1[0-2])$/;
-// A month and its year, which have the form of `02 2345 6789` with the number after them: `01-2026 1500`.
-const MONTH = /^\d[ -](?:19|20)\d\d[ -]/;
+// An amount under a billion. Two or three numbers side by side may have this form too, such as the sizes
+// `100 200 300`: nothing in the text tells them apart, so they are read as an amount, what the form usually is. Only
+// a number and the storage of a phone or a computer, as in `15 128`, are read as two.
+const GROUPED_AMOUNT = /^(?!\d\d? (?:128|256|512)$)[1-9]\d{0,2}(?: \d{3}){1,2}(?:[.,]\d+)?$/;
+// Hebrew writes 12,900, so after a Hebrew word `12 900` is more often two numbers than an amount.
+const HEBREW = /\p{Script=Hebrew}/u;
+// A phone number starts with a 0 or a country code, and the groups after it have the same sign between them, a space
+// or a hyphen. A date or hours with a number beside them have both, as in `01-12-2026 10` and `08-12 14-18`.
+const HOME_PHONE = /^0[1-9]\d*([ -])\d{2,}(?:\1\d{2,})*$/;
+// 1 and 7 are country codes on their own, read after a plus only, and no longer code starts with them, so neither the
+// age +18 nor the orders 001 and 00123 start a phone number.
+const PHONE_ABROAD =
+  /^(?:\+\d+|(?:\+[17]|(?:\+|00)[2-689]\d{1,2})[ -][1-9]\d*(?:([ -])\d{2,}(?:\1\d{2,})*)?)$/;
 
+// Fewer digits may be a date, such as `01-12-2026`, and more are a phone number with another number after it, such as
+// `021 63 12 45 24`. So 11 digits, or 13 with a country code, are one number only when the last four or more stand
+// together, as in Egypt's `010 1234 5678`.
 function isPhone(number: string): boolean {
-  const written = number.replace(/[\u00a0\u202f]/g, ' ').replace(/[\u2010\u2011]/g, '-');
-  const start = PHONE_START.exec(written)?.[0];
-  if (!start) {
-    return /^\+\d{9,15}$/.test(written);
-  }
-  const rest = written.slice(start.length);
-  const groups = rest.replace(/\d+/g, (group) => String(group.length)).replace(/-/g, ' ');
-  if (start !== '0') {
-    return PHONE_GROUPS.test(groups) || PHONE_GROUPS_ABROAD.test(groups);
-  }
-  // Hyphens and spaces come together in a phone number that ends on four digits, as in `054-123 4567`. Elsewhere the
-  // hyphens are those of a date or of hours, as in `0123 01-12-26`.
-  const mixed = rest.includes(' ') && rest.includes('-');
-  return PHONE_GROUPS.test(groups) && !MONTH.test(rest) && (!mixed || groups.endsWith(' 4'));
+  const written = number.replace(/[\u2010\u2011]/g, '-');
+  const digits = written.replace(/^00|\D/g, '').length;
+  const most = /\d{4}$/.test(written) ? 11 : 10;
+  return digits >= 9 && ((digits <= most && HOME_PHONE.test(written))
+    || (digits <= most + 2 && PHONE_ABROAD.test(written)));
 }
 
-/** The text cut around its phone numbers and grouped amounts, or whole in one piece when it holds none. */
-export function numberPieces(text: string): NumberPiece[] {
-  const pieces: NumberPiece[] = [];
-  let end = 0;
-  for (const { 0: number, index } of text.matchAll(NUMBER)) {
-    const after = index + number.length;
-    const joined = JOINED_BEFORE.test(text.charAt(index - 1)) || JOINED_AFTER.test(text.charAt(after));
-    if (!joined && (GROUPED_AMOUNT.test(number) || isPhone(number))) {
-      if (index > end) {
-        pieces.push({ text: text.slice(end, index) });
-      }
-      pieces.push({ text: number, isolated: true });
-      end = after;
+/**
+ * The runs of a line with each phone number and grouped amount in a run of its own, marked `isolated`. A number after
+ * a Latin word stays in its text: the browser already draws it in order with the word, and in
+ * `Tel: 021 63 12 45 | Fax: 021 63 12 46` a <bdi> would move the last number away from its word.
+ */
+export function numbersApart(runs: InlineRun[]): InlineRun[] {
+  // The last letter before a number in any run of its line, or the line break, where the browser stops looking for one.
+  let letter = '';
+  const cut = (run: InlineRun): InlineRun[] => {
+    // A link labelled with its address is isolated, so the browser does not count its letters outside it.
+    if (run.kind === 'link' && run.address) {
+      return [run];
     }
-  }
-  if (end < text.length || pieces.length === 0) {
-    pieces.push({ text: text.slice(end) });
-  }
-  return pieces;
+    if (run.kind !== 'text' && run.kind !== 'code') {
+      return [{ ...run, runs: run.runs.flatMap(cut) }];
+    }
+    const { text } = run;
+    const pieces: InlineRun[] = [];
+    let end = 0;
+    for (const { 0: read, 1: number, index } of text.matchAll(LETTER_OR_NUMBER)) {
+      const after = index + read.length;
+      if (!number) {
+        letter = read;
+      } else if (
+        run.kind === 'text' && firstStrongDirection(letter) !== 'ltr'
+        && !JOINED_BEFORE.test(text.charAt(index - 1)) && !JOINED_AFTER.test(text.charAt(after))
+        && (isPhone(number) || (GROUPED_AMOUNT.test(number) && !HEBREW.test(letter)))
+      ) {
+        pieces.push({ kind: 'text', text: text.slice(end, index) }, { kind: 'text', text: number, isolated: true });
+        end = after;
+      }
+    }
+    return [...pieces, { ...run, text: text.slice(end) }];
+  };
+  return runs.flatMap(cut);
 }
