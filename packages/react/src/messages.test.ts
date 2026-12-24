@@ -21,6 +21,14 @@ test('a browser that runs the wallet everywhere once it is added shows no such l
   }
 });
 
+// "Copying" shares its Arabic word with the button that copies a code block, so the line said the wrong thing.
+test('the Arabic line after a dictation says the words are being written, not copied', () => {
+  const { transcribing, copyCode, codeCopied } = builtInModuleMessages.ar;
+  assert.ok(copyCode.includes('نسخ') && codeCopied.includes('نسخ'));
+  assert.equal(transcribing, 'جارٍ كتابة كلامك');
+  assert.ok(!transcribing.includes('نسخ'), transcribing);
+});
+
 test('the install step names the visitor\'s browser, or says their browser for one the wallet does not name', () => {
   assert.equal(
     installText(builtInMessages.en, 'chrome'),
@@ -66,12 +74,4 @@ test('the refusal of a file over the count reads right for any count, one includ
     const pattern = locale === 'zh' ? /最多添加 \{count\} 个文件/ : /:\s?\{count\}\.$/u;
     assert.match(messages.attachRefusedCount.replace('\u00a0', ' '), pattern, locale);
   }
-});
-
-// "Copying" shares its Arabic word with the button that copies a code block, so the line said the wrong thing.
-test('the Arabic line after a dictation says the words are being written, not copied', () => {
-  const { transcribing, copyCode, codeCopied } = builtInModuleMessages.ar;
-  assert.ok(copyCode.includes('نسخ') && codeCopied.includes('نسخ'));
-  assert.equal(transcribing, 'جارٍ كتابة كلامك');
-  assert.ok(!transcribing.includes('نسخ'), transcribing);
 });
