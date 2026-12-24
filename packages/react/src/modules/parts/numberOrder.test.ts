@@ -93,6 +93,22 @@ test('a number after a flag stays in the text, where it is drawn in order with t
   assert.deepEqual(isolated('🇩🇿 الجزائر: 021 63 12 45 | 📞 0555 12 34 56'), ['021 63 12 45', '0555 12 34 56']);
 });
 
+test('a number after a Latin word and a right to left mark is cut out', () => {
+  const lines: [string, string][] = [
+    ['اتصل عبر WhatsApp؟ 0555 12 34 56', '0555 12 34 56'],
+    ['اتصل عبر WhatsApp؛ 0555 12 34 56', '0555 12 34 56'],
+    ['للطلب عبر Instagram؟ 0555-12-34-56', '0555-12-34-56'],
+    ['🇩🇿 ؟ +966 50 123 4567', '+966 50 123 4567'],
+    ['Tel׃ 054 123 4567', '054 123 4567'],
+  ];
+  for (const [line, number] of lines) {
+    assert.deepEqual(isolated(line), [number], line);
+  }
+  // A browser gives a comma and a colon no direction of their own, so the number still follows the Latin word.
+  assert.deepEqual(isolated('اتصل عبر WhatsApp، 0555 12 34 56'), []);
+  assert.deepEqual(isolated('اتصل عبر WhatsApp: 0555 12 34 56'), []);
+});
+
 test('a text with no such number stays as it is', () => {
   assertStays([
     '', 'يصل خلال 5 أيام', 'المقاسات 38 40 42', '2026-12-22', '01-12-2026', '10-12', '12,900', '12900', '1250 500',

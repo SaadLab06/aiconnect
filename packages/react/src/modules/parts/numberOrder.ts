@@ -11,9 +11,14 @@ import { firstStrongDirection } from './textDirection.ts';
 
 // What is read of a line: a letter, a line break, or a number with every number that one space, one hyphen or a sign
 // joins to it, so none is judged or cut halfway: the whole of `01-12-2026 10` or of `14:30 100` is neither a phone
-// number nor an amount. A flag and signs such as U+1F195 count as letters: the browser reads them as Latin ones. Each
-// character can be read in one way only, so a long line is read once.
-const LETTER_OR_NUMBER = /[\p{L}\u{1F110}-\u{1F1FF}\n]|(\+?\d+(?:[.,:/]\d+)*(?:[ \u2010\u2011-]\d+(?:[.,:/]\d+)*)*)/gu;
+// number nor an amount. A flag and signs such as U+1F195 count as letters: the browser reads them as Latin ones, and
+// the marks of RIGHT_TO_LEFT_MARK as Arabic or Hebrew ones. Each character can be read in one way only, so a long line
+// is read once.
+const LETTER_OR_NUMBER =
+  /[\p{L}\u{1F110}-\u{1F1FF}\u05BE\u05C0\u05C3\u05C6\u05F3\u05F4\u061B\u061E\u061F\u06D4\n]|(\+?\d+(?:[.,:/]\d+)*(?:[ \u2010\u2011-]\d+(?:[.,:/]\d+)*)*)/gu;
+// The marks a browser reads as right to left, such as the Arabic question mark: after `WhatsApp؟` a number is in a
+// right to left text again.
+const RIGHT_TO_LEFT_MARK = /[\u05BE\u05C0\u05C3\u05C6\u05F3\u05F4\u061B\u061E\u061F\u06D4]/;
 // What makes a number part of a code, a size or a percentage: `AB12 900`, `15 128GB`, `10 100%`.
 const JOINED_BEFORE = /[\w.,/%\u066a×#\u2010\u2011-]/;
 const JOINED_AFTER = /[\w%\u066a×]/;
@@ -68,7 +73,7 @@ export function numbersApart(runs: InlineRun[]): InlineRun[] {
       if (!number) {
         letter = read === '\n' ? '' : read;
       } else if (
-        run.kind === 'text' && (!letter || firstStrongDirection(letter) === 'rtl')
+        run.kind === 'text' && (!letter || RIGHT_TO_LEFT_MARK.test(letter) || firstStrongDirection(letter) === 'rtl')
         && !JOINED_BEFORE.test(text.charAt(index - 1)) && !JOINED_AFTER.test(text.charAt(after))
         && (HEBREW.test(letter)
           ? isPhone(number) && !HYPHENS_ALONE.test(number)
