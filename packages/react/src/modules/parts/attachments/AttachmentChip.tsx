@@ -13,8 +13,8 @@ export interface AttachmentChipProps {
   name: string;
   size: number;
   kind: AttachmentKind;
-  // The image as the model receives it, for the thumbnail; absent while the page reads it, and in a conversation
-  // taken back from an earlier page.
+  // The image as the model receives it, for the thumbnail; absent while the page reads it, and empty in a
+  // conversation taken back from an earlier page.
   preview?: string;
   reading?: boolean;
   // Why the account that answers will not read the file.
