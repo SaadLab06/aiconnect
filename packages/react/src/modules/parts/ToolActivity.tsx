@@ -50,6 +50,9 @@ function argumentSummary(args: Record<string, unknown>): string {
 
 const STATUS_WORD = { running: 'toolRunning', stopped: 'toolStopped', done: 'toolDone' } as const;
 
+// Read between two parts of a row, whose flex box keeps a plain space from a screen reader.
+const COMMA = <span className="aic-visually-hidden">, </span>;
+
 function ToolRow({ activity, label, live }: { activity: Activity; label?: string; live: boolean }) {
   const { moduleMessages } = useModuleCopy();
   const status = statusOf(activity, live);
@@ -62,15 +65,18 @@ function ToolRow({ activity, label, live }: { activity: Activity; label?: string
       {label ? <span className="aic-tool-label">{label}</span> : (
         <code className="aic-tool-name">{activity.call.name}</code>
       )}
-      {summary ? <span className="aic-tool-args">{summary}</span> : null}
+      {summary ? <>{COMMA}<span className="aic-tool-args">{summary}</span></> : null}
       {approved ? (
-        <span className="aic-tool-approved">
-          {unknown ? moduleMessages.toolStopped : moduleMessages.approvalApproved}
-        </span>
+        <>
+          {COMMA}
+          <span className="aic-tool-approved">
+            {unknown ? moduleMessages.toolStopped : moduleMessages.approvalApproved}
+          </span>
+        </>
       ) : null}
-      {status === 'failed' ? <span className="aic-tool-failed">{moduleMessages.toolFailed}</span> : null}
+      {status === 'failed' ? <>{COMMA}<span className="aic-tool-failed">{moduleMessages.toolFailed}</span></> : null}
       {status === 'failed' || unknown ? null : (
-        <span className="aic-visually-hidden">{moduleMessages[STATUS_WORD[status]]}</span>
+        <span className="aic-visually-hidden">{`, ${moduleMessages[STATUS_WORD[status]]}`}</span>
       )}
     </li>
   );

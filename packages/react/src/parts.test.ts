@@ -193,6 +193,24 @@ test('a call whose outcome is unknown shows as stopped, and only a call that fai
   assert.ok(failed.includes('data-status="failed"') && failed.includes(toolFailed), failed);
 });
 
+test('the parts of a tool call\'s line are read as separate words', () => {
+  const call = { id: 'o1', name: 'place_order', arguments: { title: 'Piranesi' } };
+  const read = (activity: Partial<ToolActivity>, live = false) => renderToStaticMarkup(
+    createElement(parts.PartsProvider, {
+      locale: 'en',
+      children: createElement(parts.ToolActivityList, {
+        tools: [{ call, result: null, ...activity }], labels: { place_order: 'Order a book' }, live,
+      }),
+    }),
+  ).replace(/<[^>]*>/g, '');
+  const approval = { status: 'approved' } as const;
+  assert.equal(read({ approval, result: 'Order 1 placed' }), 'Order a book, title Piranesi, Approved, done');
+  assert.equal(read({ approval, result: 'Tool error: Sold out' }), 'Order a book, title Piranesi, Approved, Failed');
+  assert.equal(read({ approval }), 'Order a book, title Piranesi, Outcome unknown');
+  assert.equal(read({}, true), 'Order a book, title Piranesi, running');
+  assert.equal(read({ call: { ...call, arguments: {} } }, true), 'Order a book, running');
+});
+
 test('finished calls of an ended answer fold into one line, and a failed, approved or lost one keeps its own', () => {
   const call = (id: string, name: string) => ({ id, name, arguments: { id } });
   const tools: ToolActivity[] = [
