@@ -73,6 +73,13 @@
   animation: aic-rise-in 220ms var(--aic-m-ease);
 }
 
+/* A line break nobody sees after each part of the line. Without it a screen reader joins the parts into one word, and a
+   space alone does not reach it from a flex box. */
+.aic-tool > :not([aria-hidden], :last-child)::after {
+  content: '\A';
+  white-space: pre;
+}
+
 .aic-tool-light {
   position: relative;
   flex: none;
