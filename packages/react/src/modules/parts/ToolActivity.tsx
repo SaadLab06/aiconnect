@@ -50,6 +50,8 @@ function argumentSummary(args: Record<string, unknown>): string {
 
 const STATUS_WORD = { running: 'toolRunning', stopped: 'toolStopped', done: 'toolDone' } as const;
 
+// Each part ends with a <br> that draws nothing, so a screen reader does not join the parts into one word. A space
+// between them would not reach it, since the row is a flex box.
 function ToolRow({ activity, label, live }: { activity: Activity; label?: string; live: boolean }) {
   const { moduleMessages } = useModuleCopy();
   const status = statusOf(activity, live);
@@ -59,15 +61,13 @@ function ToolRow({ activity, label, live }: { activity: Activity; label?: string
   return (
     <li className="aic-tool" data-status={status}>
       <span className="aic-tool-light" aria-hidden="true">{status === 'done' ? <CheckIcon /> : null}</span>
-      {label ? <span className="aic-tool-label">{label}</span> : (
-        <code className="aic-tool-name">{activity.call.name}</code>
+      {label ? <span className="aic-tool-label">{label}<br /></span> : (
+        <code className="aic-tool-name">{activity.call.name}<br /></code>
       )}
-      {summary ? <span className="aic-tool-args">{summary}</span> : null}
-      {approved ? (
-        <span className="aic-tool-approved">
-          {unknown ? moduleMessages.toolStopped : moduleMessages.approvalApproved}
-        </span>
-      ) : null}
+      {summary ? <span className="aic-tool-args">{summary}<br /></span> : null}
+      {/* Two elements: with a <br> beside it, React can't change the word on a page the browser translated. */}
+      {approved && !unknown ? <span className="aic-tool-approved">{moduleMessages.approvalApproved}<br /></span> : null}
+      {unknown ? <span className="aic-tool-approved">{moduleMessages.toolStopped}</span> : null}
       {status === 'failed' ? <span className="aic-tool-failed">{moduleMessages.toolFailed}</span> : null}
       {status === 'failed' || unknown ? null : (
         <span className="aic-visually-hidden">{moduleMessages[STATUS_WORD[status]]}</span>
