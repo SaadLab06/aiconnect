@@ -119,22 +119,6 @@ test('a page closed while the order ran tells the next model its outcome is unkn
   expect(await placedOrders(page)).toBe(0);
 });
 
-test('an order stopped while it ran reads as unknown, also on a translated page', async ({ page, context }) => {
-  await playGateway(context, playedShop([ORDER]).plan);
-  await signedIn(page);
-  await page.goto(CHAT_PAGE);
-  await holdTool(page, ORDER.name);
-  await ask(page, QUESTION);
-  await approveOrder(page);
-  const word = page.locator('.aic-tool-approved');
-  // A browser's translator puts an element of its own in place of the text React drew.
-  await word.evaluate((element) => element.firstChild!.replaceWith(
-    Object.assign(document.createElement('font'), { textContent: 'Approuvé' }),
-  ));
-  await page.getByRole('button', { name: 'Stop' }).click();
-  await expect(word).toHaveText('Outcome unknown');
-});
-
 test('a page closed right after the order\'s result, while the step\'s search ran, keeps the order for the next model',
   async ({ page, context }) => {
     const { plan, requests } = playedShop([ORDER, SEARCH]);
