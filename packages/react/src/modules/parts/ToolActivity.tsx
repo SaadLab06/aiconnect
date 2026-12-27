@@ -50,8 +50,8 @@ function argumentSummary(args: Record<string, unknown>): string {
 
 const STATUS_WORD = { running: 'toolRunning', stopped: 'toolStopped', done: 'toolDone' } as const;
 
-// Each part ends with a <br> that draws nothing, so a screen reader does not join the parts into one word. A space
-// between them would not reach it, since the row is a flex box.
+// Each part but the last ends with a <br> that draws nothing, so a screen reader does not join the parts into one word.
+// A space between them would not reach it, since the row is a flex box.
 function ToolRow({ activity, label, live }: { activity: Activity; label?: string; live: boolean }) {
   const { moduleMessages } = useModuleCopy();
   const status = statusOf(activity, live);
