@@ -4,7 +4,8 @@
 
 import { expect, test } from '@playwright/test';
 
-const SITE_STYLES = 'header, footer { position: fixed; top: 0; z-index: 1000; background: #0e2134; color: #fff; }';
+const SITE_STYLES = 'header, footer { position: fixed; top: 0; z-index: 1000; background: #0e2134; color: #fff; } '
+  + 'h2 { color: #fff; }';
 const CLEAR = 'rgba(0, 0, 0, 0)';
 
 test('a site\'s own style for header leaves the chat\'s title bar in the chat', async ({ page }) => {
