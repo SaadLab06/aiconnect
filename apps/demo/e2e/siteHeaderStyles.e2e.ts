@@ -37,12 +37,19 @@ test('a site\'s own style for footer leaves the foot of the search bar under its
       isAIWallet: true,
       host: 'extension',
       onLink: () => () => undefined,
-      request: async (method: string) => (method === 'chat' ? answer : link),
+      request: async (method: string, _params: unknown, onEvent?: (event: unknown) => void) => {
+        if (method !== 'chat') {
+          return link;
+        }
+        onEvent?.({ kind: 'text', delta: 'At nine.' });
+        return answer;
+      },
     } });
   });
   await page.goto('/?module=search');
   await page.getByRole('searchbox', { name: 'Ask this site' }).fill('When?');
   await page.keyboard.press('Enter');
+  await expect(page.locator('.aic-answer', { hasText: 'At nine.' })).toBeVisible();
   const foot = page.locator('.aic-search-foot');
   await expect(foot).toBeVisible();
   await page.addStyleTag({ content: SITE_STYLES });
